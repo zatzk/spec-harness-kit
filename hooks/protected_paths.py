@@ -36,7 +36,10 @@ GATE_PATTERNS = [
     "scripts/quality-gate.*",
     ".dependency-cruiser.*",
     "stryker.conf*",
+    "scripts/security-scan.*",
     ".gitleaks.toml",
+    ".gitleaksignore",
+    ".semgrepignore",
     ".semgrep.y*ml",
     ".semgrep/*",
 ]

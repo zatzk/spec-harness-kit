@@ -17,6 +17,7 @@ A unified, centralized harness for specialized AI agents, domain reviewers, rule
 - **🧭 Model-Agnostic Agents (Jev-routed):** Agents declare no model. Model and tier selection is delegated to the orchestrator's decision engine (**Jev**), which routes each task by complexity — fast, economical workers for scraping and harvesting, deep-reasoning models for architectural synthesis. The harness stays portable across backends and model generations.
 - **⚡ Universal Headless Worker Dispatcher (`scripts/worker-dispatch.sh`):** Dispatches bounded child workers across abstract tiers (`tier-cheap`, `tier-standard`, `tier-frontier`), auto-probing available CLIs (`agy`, `claude`, `codex`). Hardened with anti-recursion locks, non-destructive read-only tripwires, optional OS-level sandboxing and egress auditing via `ai-jail` (`SPEC_SANDBOX=auto|require|off`), and the Scarce Frontier Guard (protecting Gemini 4 Argon / Claude Opus from context burnout).
 - **🪝 Universal Deterministic Guards (`hooks/`):** One policy enforced in Claude, Codex, Antigravity, OpenCode and Pi through thin adapters, whatever the model: secrets/git guards, committed spec tests and gate configs read-only, and a verification gate that hands over to the human after 3 failures. See [`hooks/README.md`](hooks/README.md).
+- **🔒 Ready-Made Quality & Security Gates:** Two scripts you copy into a project: a quality ratchet for JS/TS (lint, coverage and mutation score may never drop) and a security scan for any language (gitleaks for leaked secrets, Semgrep for risky code). See [Project Gates](#-project-gates).
 - **🧪 Offline Integrity & Agent Test Suite (`tests/unit/` + `spec-docs-check`):** Automated test suite running offline to ensure YAML frontmatter validity, script syntax, standards compliance, and link integrity across all agents and skills, plus `scripts/docs_integrity.py` (`spec-docs-check`) for deterministic Markdown link/input checking and `_index.md` generation.
 - **🎯 Behavioral Evaluation Suite (`tests/eval/`):** Automated agent regression and behavioral benchmark suite powered by Promptfoo, validating schema contracts, OWASP detections, and Big-O audits via `worker-dispatch.sh` and offline mock verification.
 
@@ -194,9 +195,31 @@ The harness provides deterministic workflows and skills located in `skills/`:
 | **Architecture & Deepening** | `improve-codebase-architecture`, `codebase-design`, `setup-ts-deep-modules`, `project-analyze` | Visual HTML refactoring reports (Tailwind + Mermaid), Ousterhout's Deep Modules framework, Design It Twice parallel subagents, `FEATURE_MAP.md` / `docs/map/` System Maps (`live`/`leftover`/`ghost`, `Hits`/`Does not hit`), and automated `dependency-cruiser` boundary enforcement. |
 | **Execution & Worktrees** | `implement-spec`, `implement`, `tdd`, `chief-of-staff` | Multi-agent task-frontier execution in parallel `git worktrees`, integration branch merging, TDD seams, and long-running goal tracking with commit-cited wikis. |
 | **Specification & Discovery** | `brainstorming`, `grilling`, `grill-with-docs`, `domain-modeling`, `to-spec`, `to-tickets`, `wayfinder` | Decision trees, fog-of-war decomposition, ubiquitous language maintenance (`GLOSSARY.md`), and ADR generation. |
-| **Quality & Forensic Review** | `code-review`, `qa-pipeline`, `verify-pr-review`, `github-pr-review`, `quality-gate`, `diagnosing-bugs`, `retro` | 12-step forensic code review with prior comment deduplication, adversarial false-positive verification & inbound PR review triage (`verify-pr-review` + `run_workflow`), replyable inline GitHub PR review thread publishing (`publish_pr_review.py`), mutation-verified bug diagnosis, and post-session environment retrospectives. |
+| **Quality & Forensic Review** | `code-review`, `qa-pipeline`, `verify-pr-review`, `github-pr-review`, `quality-gate`, `security-scan`, `diagnosing-bugs`, `retro` | 12-step forensic code review with prior comment deduplication, adversarial false-positive verification & inbound PR review triage (`verify-pr-review` + `run_workflow`), replyable inline GitHub PR review thread publishing (`publish_pr_review.py`), mutation-verified bug diagnosis, ready-made quality and security gates, and post-session environment retrospectives. |
 | **Release & Delivery** | `pr`, `setup-pre-commit`, `git-guardrails-claude-code` | Structured PR generation (blast radius & one-way/two-way door merge risks), Husky pre-commit hooks, and terminal git guardrails. |
 | **Documentation & Agent Writing** | `writing-for-agents`, `writing-fragments`, `writing-shape`, `writing-beats`, `blog-writer` | Progressive explore-then-exploit technical writing, context load optimization, and skill mechanics. |
+
+---
+
+## 🔒 Project Gates
+
+Agents can only finish once the project's check command passes. The stop gate is **off until you set `SPEC_VERIFY_CMD`**.
+
+1. Install the security scanners: [gitleaks](https://github.com/gitleaks/gitleaks#installing), and Semgrep with `uv tool install semgrep`.
+2. Copy the gates into the project:
+   ```bash
+   mkdir -p scripts
+   cp ~/Code/spec-harness-kit/skills/security-scan/scripts/security-scan.py scripts/
+   cp ~/Code/spec-harness-kit/skills/quality-gate/scripts/quality-gate.cjs scripts/   # JS/TS only
+   ```
+3. For JS/TS, set up ESLint, Vitest and Stryker as described in [`quality-gate`](skills/quality-gate/SKILL.md), which also has commands for other stacks.
+4. Run both once, then commit the scripts and `config/quality_thresholds.json`. Once committed, the guards stop agents from editing them.
+5. Turn on the stop gate in the environment that launches your agent CLI:
+   ```bash
+   export SPEC_VERIFY_CMD="python3 scripts/security-scan.py && node scripts/quality-gate.cjs"
+   ```
+
+The security scan covers work not yet on the remote's default branch; use `--all` in CI to check every file and the full git history. Details and limits: [`security-scan`](skills/security-scan/SKILL.md). Guard settings: [`hooks/README.md`](hooks/README.md).
 
 ---
 

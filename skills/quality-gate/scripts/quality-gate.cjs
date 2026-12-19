@@ -8,7 +8,7 @@
 // Exit codes: 0 = passed, 1 = failed. Any crash or missing report counts as failed.
 const fs = require('fs');
 const path = require('path');
-const { spawnSync } = require('child_process');
+const { execSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const THRESHOLDS = path.join(ROOT, 'config/quality_thresholds.json');
@@ -48,18 +48,28 @@ function percent(part, whole) {
   return Math.floor((part * 10000) / whole) / 100;
 }
 
-function run(command, args) {
-  console.log(`\n> ${command} ${args.join(' ')}`);
-  const res = spawnSync(command, args, { cwd: ROOT, stdio: 'inherit', shell: process.platform === 'win32' });
-  if (res.status !== 0) throw new Error(`"${command} ${args.join(' ')}" failed (${res.error?.message || `exit ${res.status}`})`);
+const OPTIONS = { cwd: ROOT, stdio: 'inherit' };
+const STEPS = {
+  lint: () => execSync('npm run lint', OPTIONS),
+  coverage: () => execSync('npm run test:coverage', OPTIONS),
+  mutation: () => execSync('npx --no-install stryker run', OPTIONS),
+};
+
+function run(step) {
+  console.log(`\n> ${step}`);
+  try {
+    STEPS[step]();
+  } catch (error) {
+    throw new Error(`${step} step failed: ${error.message}`);
+  }
 }
 
-// Runs a tool and returns the report it wrote. The old report is removed first, so a tool
+// Runs a step and returns the report it wrote. The old report is removed first, so a tool
 // that writes nothing can never be judged on a previous run.
-function freshReport(file, command, args) {
+function freshReport(step, file) {
   fs.rmSync(file, { force: true });
-  run(command, args);
-  if (!fs.existsSync(file)) throw new Error(`"${command} ${args.join(' ')}" did not write ${path.relative(ROOT, file)}`);
+  run(step);
+  if (!fs.existsSync(file)) throw new Error(`${step} step did not write ${path.relative(ROOT, file)}`);
   return fs.readFileSync(file, 'utf8');
 }
 
@@ -74,11 +84,9 @@ function readThresholds() {
 
 function main() {
   const thresholds = readThresholds();
-  run('npm', ['run', 'lint']);
-  const scores = parseLcov(freshReport(LCOV, 'npm', ['run', 'test:coverage']));
-  scores.mutationKillRatio = calculateStrykerKillRatio(
-    JSON.parse(freshReport(MUTATION, 'npx', ['--no-install', 'stryker', 'run'])),
-  );
+  run('lint');
+  const scores = parseLcov(freshReport('coverage', LCOV));
+  scores.mutationKillRatio = calculateStrykerKillRatio(JSON.parse(freshReport('mutation', MUTATION)));
 
   console.log('\nQuality Gates\n=============');
   let failed = false;

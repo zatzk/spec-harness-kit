@@ -237,6 +237,8 @@ Commit both files. Once committed, the harness guards stop agents from editing t
 
 > **Hook Integration:** Set `SPEC_VERIFY_CMD="node scripts/quality-gate.cjs"` so `hooks/stop-verify-gate.sh` enforces the ratchet before any agent session can finish. Mutation testing is slow on large codebases: check the run fits inside your CLI's hook timeout, because a hook that times out does not block. If it doesn't fit, use a faster command there and run the full gate in CI.
 
+To also block on secrets and risky code patterns, put the [`security-scan`](../security-scan/SKILL.md) gate in front of it (it works for any language).
+
 For other stacks, write an equivalent script (e.g. `bin/rake quality`) from the commands above, following the same rules.
 
 ---

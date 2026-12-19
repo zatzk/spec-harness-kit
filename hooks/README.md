@@ -57,7 +57,8 @@ launch with another role, e.g. `SPEC_AGENT_ROLE=dev`.
 ## Protected files
 
 Built in: `tests/{acceptance,contracts,properties}/`, `quality_thresholds.*`, `scripts/quality-gate.*`,
-`.dependency-cruiser.*`, `stryker.conf*`, `.gitleaks.toml`, `.semgrep.yml`, `.semgrep/`.
+`.dependency-cruiser.*`, `stryker.conf*`, `scripts/security-scan.*`,
+`.gitleaks.toml`, `.gitleaksignore`, `.semgrepignore`, `.semgrep.yml`, `.semgrep/`.
 
 Protection starts at commit, so agents can create these files but not weaken them later. To change the list for
 a project, commit `.spec-harness/protected-paths`:

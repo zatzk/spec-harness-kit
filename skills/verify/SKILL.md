@@ -18,7 +18,7 @@ Verify completed work against real execution and user behavior—never rely sole
 
 Run levels in order; stop and report on first blocking failure:
 
-1. **Level 1 — Static & Type Boundaries:** Run project lint, typecheck, and build commands.
+1. **Level 1 — Static & Type Boundaries:** Run project lint, typecheck, and build commands, plus the `security-scan` gate where installed.
 2. **Level 2 — Unit & Mutation Assertions:** Run unit test suite (plus mutation testing ratchet via `quality-gate` where configured).
 3. **Level 3 — Integration & Contract Boundaries:** Run integration/DB/DTO schema tests (`Testcontainers`, `Pact` consumer-driven contracts, OpenAPI/Zod checks), shadow-traffic / golden-snapshot diffs for refactors/migrations, plus stateful property/model checks (e.g., `fast-check`, `hypothesis`, `jqwik`, TLA+/Quint) when the spec involves state machines, locks, invariants, or concurrent workflows.
 4. **Level 4 — Runtime User-Perspective Execution & Artifact Bundle:**
