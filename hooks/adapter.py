@@ -8,7 +8,8 @@ their input, and their exit code (0 allow, 2 block, 3 hand over) into that CLI's
   agy            JSON decisions on stdout (a non-zero exit would fail open)
   generic        raw exit codes 0/2/3 + stderr; used by the Pi and OpenCode plugins, and
                  the contract to target for a CLI not listed here. Send
-                 {"session_id", "cwd", "tool_name", "tool_input": {...}} on stdin.
+                 {"session_id", "cwd", "agent_type", "tool_name", "tool_input": {...}} on stdin
+                 (agent_type is optional: the name of the calling agent, if the CLI knows it).
 """
 
 import json
@@ -47,7 +48,8 @@ def normalize(payload):
     args = args if isinstance(args, dict) else {"command": args} if isinstance(args, str) else {}
     tool = str(payload.get("tool_name") or call.get("name") or "")
     cwd = payload.get("cwd") or (payload.get("workspacePaths") or [""])[0] or os.getcwd()
-    common = {"session_id": str(payload.get("session_id") or payload.get("conversationId") or ""), "cwd": cwd}
+    common = {"session_id": str(payload.get("session_id") or payload.get("conversationId") or ""), "cwd": cwd,
+              "agent_type": str(payload.get("agent_type") or "")}
 
     command = first_text(args, COMMAND_KEYS)
     paths = [first_text(args, PATH_KEYS)]

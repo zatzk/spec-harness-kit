@@ -21,18 +21,22 @@ function guard(event, payload) {
 
 const server = async ({ client, directory }) => {
   const children = new Set(); // subagent sessions: their parent decides when work is done
+  const agents = new Map(); // session -> agent name, as reported by OpenCode
   const interrupted = new Set(); // cancelled or failed turns must not be restarted
 
   return {
     "tool.execute.before": async ({ tool, sessionID }, { args }) => {
-      const res = await guard("pre", { cwd: directory, session_id: sessionID, tool_name: tool, tool_input: args });
+      const res = await guard("pre", {
+        cwd: directory, session_id: sessionID, agent_type: agents.get(sessionID), tool_name: tool, tool_input: args,
+      });
       if (res.code === 2) throw new Error(res.message);
     },
     "tool.execute.after": async ({ tool, sessionID, args }, output) => {
       const res = await guard("post", { cwd: directory, session_id: sessionID, tool_name: tool, tool_input: args });
       if (res.code === 2 && output) output.output = `${output.output ?? ""}\n\n${res.message}`;
     },
-    "chat.message": async ({ sessionID }) => {
+    "chat.message": async ({ sessionID, agent }) => {
+      agents.set(sessionID, agent);
       interrupted.delete(sessionID);
     },
     event: async ({ event }) => {

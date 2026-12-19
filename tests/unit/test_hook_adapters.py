@@ -236,18 +236,49 @@ class TestAdapterPayloads(HookCase):
         const edit = (filePath) => h["tool.execute.before"]({ tool: "edit", sessionID: "s" }, { args: { filePath } })
           .then(() => "ok", () => "blocked");
         const idle = (sessionID) => h.event({ event: { type: "session.idle", properties: { sessionID } } });
+        const push = (sessionID) => h["tool.execute.before"](
+          { tool: "bash", sessionID }, { args: { command: "git push" } }).then(() => "ok", () => "blocked");
+        await h["chat.message"]({ sessionID: "ops", agent: "devops" });
+        await h["chat.message"]({ sessionID: "b", agent: "build" });
+        const pushes = [await push("ops"), await push("b"), await push("unknown")];
         const first = [await edit("tests/acceptance/pay.test.ts"), await edit("src/pay.ts")];
         await h["tool.execute.after"]({ tool: "edit", sessionID: "s", args: { filePath: "src/pay.ts" } }, {});
         await h.event({ event: { type: "session.created", properties: { info: { id: "kid", parentID: "s" } } } });
         await idle("kid");
         for (let i = 0; i < 3; i++) await idle("s");
-        console.log(JSON.stringify([first, prompts.length, toasts.length]));
+        console.log(JSON.stringify([pushes, first, prompts.length, toasts.length]));
         """
         # Symlinked, as the installer does it
         link = self.state / "spec-harness.mjs"
         link.symlink_to(HOOKS_DIR / "adapters/opencode.js")
         res = self.run_cmd(["node", "--input-type=module", "-e", script, str(link)], {}, SPEC_VERIFY_CMD="false")
-        self.assertEqual(res.stdout.strip(), '[["blocked","ok"],2,1]', res.stderr)
+        self.assertEqual(res.stdout.strip(), '[["ok","blocked","blocked"],["blocked","ok"],2,1]', res.stderr)
+
+
+class TestPushAuthority(HookCase):
+    def push(self, command="git push origin main", agent=None, cli="claude", **env):
+        payload = {"tool_name": "Bash", "tool_input": {"command": command}}
+        if agent:
+            payload["agent_type"] = agent
+        return self.adapter(cli, "pre", payload, **env).returncode
+
+    def test_only_the_devops_agent_or_role_may_push(self):
+        for cli in ("claude", "codex", "generic"):
+            self.assertEqual(self.push(cli=cli, agent="devops"), 0, cli)
+        self.assertEqual(self.push(), 2)
+        for agent in ("dev", "my-devops", "devops2"):
+            self.assertEqual(self.push(agent=agent), 2, agent)
+        self.assertEqual(self.push(SPEC_AGENT_ROLE="devops"), 0)
+        self.assertEqual(self.push(agent="devops", SPEC_AGENT_ROLE="dev"), 2)
+        self.assertEqual(self.push("agent_type=devops SPEC_AGENT_ROLE=devops git push"), 2)
+
+    def test_force_push_is_blocked_even_for_devops(self):
+        for command in ("git push --force", "git push -f origin main", "git push origin main --force",
+                        "git push --force-with-lease", "git push -uf origin x", "git push origin +main",
+                        "git -C /repo push -f"):
+            self.assertEqual(self.push(command, agent="devops"), 2, command)
+        for command in ("git push -u origin feat-f", "git push --follow-tags", "git push origin main && rm -f x"):
+            self.assertEqual(self.push(command, agent="devops"), 0, command)
 
 
 class TestInstallHooks(unittest.TestCase):

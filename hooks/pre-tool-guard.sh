@@ -92,7 +92,7 @@ if [[ -n "$COMMAND" ]]; then
     'git[[:space:]]+branch[[:space:]]+-D'
     'git[[:space:]]+checkout[[:space:]]+\.'
     'git[[:space:]]+restore[[:space:]]+\.'
-    'push[[:space:]]+--force'
+    'git[[:space:]]([^;&|]*[[:space:]])?push[[:space:]]([^;&|]*[[:space:]])?(--force[^[:space:]]*|-[a-zA-Z]*f[a-zA-Z]*|\+[^[:space:]]+)([[:space:];&|]|$)'
   )
 
   for pattern in "${DANGEROUS_PATTERNS[@]}"; do
@@ -103,7 +103,13 @@ if [[ -n "$COMMAND" ]]; then
   done
 
   if printf '%s' "$COMMAND" | grep -qE '(^|[;&|[:space:]])git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+push([[:space:]]|$)'; then
-    if [[ "${SPEC_AGENT_ROLE:-}" != "devops" ]] && ! printf '%s' "$COMMAND" | grep -qE 'git[[:space:]]+-C[[:space:]]+([^[:space:]]*/)?code-documentation([[:space:]]|$)'; then
+    # Role set by whoever launched the CLI; otherwise the agent name the CLI itself reports in
+    # the payload (not something the model can set from inside a command).
+    PUSH_ROLE="${SPEC_AGENT_ROLE:-}"
+    if [[ -z "$PUSH_ROLE" ]]; then
+      PUSH_ROLE="$(python3 -c "import json,sys; print(json.load(sys.stdin).get('agent_type') or '')" <<< "$INPUT" 2>/dev/null || true)"
+    fi
+    if [[ "$PUSH_ROLE" != "devops" ]] && ! printf '%s' "$COMMAND" | grep -qE 'git[[:space:]]+-C[[:space:]]+([^[:space:]]*/)?code-documentation([[:space:]]|$)'; then
       echo "BLOCKED: Only @devops may run 'git push' on source repositories (exception: code-documentation docs-as-code)." >&2
       exit 2
     fi

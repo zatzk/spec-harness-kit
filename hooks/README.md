@@ -28,7 +28,7 @@ python3 scripts/install-hooks.py --only codex,pi
 | Pi | `~/.pi/agent/extensions/` | extension result | |
 
 **Another CLI:** if it can run a command on these events, call `adapter.py generic <pre|post|stop>` with
-`{"session_id", "cwd", "tool_name", "tool_input": {"file_path" | "command"}}` on stdin.
+`{"session_id", "cwd", "agent_type", "tool_name", "tool_input": {"file_path" | "command"}}` on stdin.
 Exit 0 allows, 2 blocks (reason on stderr), 3 means stop and hand over.
 
 ## Settings
@@ -41,6 +41,18 @@ Set these in the environment that launches the CLI.
 | `SPEC_ENFORCE_STOP_GATE` | `0` | `1` turns the gate on and guesses the test command |
 | `SPEC_STOP_MAX_FAILURES` | `3` | Consecutive failures per session before handing over |
 | `SPEC_ALLOW_PROTECTED_EDITS` | `0` | `1` lets agents edit protected files in this session |
+
+## Who may push
+
+Only `@devops`, and never with force. The guard accepts either:
+
+- `SPEC_AGENT_ROLE=devops` in the environment that launches the CLI (any CLI). When this variable is set, it wins.
+- The calling agent being `devops`, as reported by the CLI (`agent_type` in the payload): Claude Code and OpenCode.
+  Antigravity and Pi do not report an agent name, and Codex does not document one for tool calls, so use the
+  variable there.
+
+Any session that can start the `devops` agent can therefore push through it. To keep agents from pushing at all,
+launch with another role, e.g. `SPEC_AGENT_ROLE=dev`.
 
 ## Protected files
 
