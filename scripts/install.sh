@@ -191,6 +191,8 @@ if [ -d "$REPO_ROOT/hooks" ]; then
             echo "  Linked hook: $hook_dir/$hook_name"
         done
     done
+    echo "--- Registering Hooks in Agent CLIs (claude, codex, agy, opencode, pi) ---"
+    python3 "$SCRIPT_DIR/install-hooks.py" || echo "  Some hooks were not registered; see messages above."
 fi
 
 echo ""

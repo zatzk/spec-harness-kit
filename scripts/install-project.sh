@@ -216,15 +216,14 @@ fi
 # 4. Setup Deterministic Hooks
 if [ -d "$REPO_ROOT/hooks" ]; then
     echo -e "\n${BLUE}--- Setting up Local Deterministic Hooks ---${NC}"
-    for hook_file in "$REPO_ROOT/hooks"/*.sh; do
-        [ -f "$hook_file" ] || continue
-        hook_name=$(basename "$hook_file")
+    for hook_item in "$REPO_ROOT/hooks"/*; do
+        hook_name=$(basename "$hook_item")
+        [ "$hook_name" != "__pycache__" ] || continue
         if $SYMLINK_MODE; then
-            ln -sf "$hook_file" "$HOOKS_DIR/$hook_name"
+            ln -sfn "$hook_item" "$HOOKS_DIR/$hook_name"
             echo "  Linked hook: $hook_name"
         else
-            cp "$hook_file" "$HOOKS_DIR/$hook_name"
-            chmod +x "$HOOKS_DIR/$hook_name"
+            cp -r "$hook_item" "$HOOKS_DIR/$hook_name"
             echo "  Copied hook: $hook_name"
         fi
     done

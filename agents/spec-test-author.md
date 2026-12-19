@@ -26,6 +26,8 @@ You author executable **acceptance, contract, and property-based tests** strictl
 
 If `SPEC_TEST_ISOLATION=1` and `SPEC_AGENT_ROLE=spec-test-author` are set, `hooks/pre-tool-guard.sh` mechanically blocks reads/writes to implementation source files outside schemas/types/contracts/tests.
 
+Independently of those variables, the guard makes these suites read-only for agents **once committed**. Commit them (RED) before handing off to `@dev`; until then you can still iterate on them.
+
 ---
 
 ## 🎯 Three Test Pillars You Produce

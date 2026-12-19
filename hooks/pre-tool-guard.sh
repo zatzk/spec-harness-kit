@@ -27,8 +27,8 @@ if [[ -z "$FILE_PATH" ]]; then
 fi
 
 is_readonly_tool() {
-  case "${TOOL_NAME:-}" in
-    Read|view_file|read_file|Glob|Grep|find_file|search_directory) return 0 ;;
+  case "$(printf '%s' "${TOOL_NAME:-}" | tr '[:upper:]' '[:lower:]')" in
+    read|view_file|read_file|glob|grep|grep_search|find|find_file|ls|list|list_dir|search_directory) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -137,6 +137,18 @@ if [[ "${SPEC_TEST_ISOLATION:-0}" == "1" ]]; then
         exit 2
       fi
     fi
+  fi
+fi
+
+# 4. Committed spec tests & quality-gate configs are read-only for agents (always on)
+HOOK_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "${BASH_SOURCE[0]}")")"
+if [[ -f "$HOOK_DIR/protected_paths.py" ]]; then
+  set +e
+  printf '%s' "$INPUT" | python3 "$HOOK_DIR/protected_paths.py"
+  PROTECTED_STATUS=$?
+  set -e
+  if [[ $PROTECTED_STATUS -eq 2 ]]; then
+    exit 2
   fi
 fi
 

@@ -16,6 +16,7 @@ A unified, centralized harness for specialized AI agents, domain reviewers, rule
 - **🛑 Hardened Developer Invariants (`@dev`):** Zero-tolerance for hardcoded fallback secrets, mandatory repository convention inspection (separate Angular files vs inline templates), and strict framework version discipline.
 - **🧭 Model-Agnostic Agents (Jev-routed):** Agents declare no model. Model and tier selection is delegated to the orchestrator's decision engine (**Jev**), which routes each task by complexity — fast, economical workers for scraping and harvesting, deep-reasoning models for architectural synthesis. The harness stays portable across backends and model generations.
 - **⚡ Universal Headless Worker Dispatcher (`scripts/worker-dispatch.sh`):** Dispatches bounded child workers across abstract tiers (`tier-cheap`, `tier-standard`, `tier-frontier`), auto-probing available CLIs (`agy`, `claude`, `codex`). Hardened with anti-recursion locks, non-destructive read-only tripwires, optional OS-level sandboxing and egress auditing via `ai-jail` (`SPEC_SANDBOX=auto|require|off`), and the Scarce Frontier Guard (protecting Gemini 4 Argon / Claude Opus from context burnout).
+- **🪝 Universal Deterministic Guards (`hooks/`):** One policy enforced in Claude, Codex, Antigravity, OpenCode and Pi through thin adapters, whatever the model: secrets/git guards, committed spec tests and gate configs read-only, and a verification gate that hands over to the human after 3 failures. See [`hooks/README.md`](hooks/README.md).
 - **🧪 Offline Integrity & Agent Test Suite (`tests/unit/` + `spec-docs-check`):** Automated test suite running offline to ensure YAML frontmatter validity, script syntax, standards compliance, and link integrity across all agents and skills, plus `scripts/docs_integrity.py` (`spec-docs-check`) for deterministic Markdown link/input checking and `_index.md` generation.
 - **🎯 Behavioral Evaluation Suite (`tests/eval/`):** Automated agent regression and behavioral benchmark suite powered by Promptfoo, validating schema contracts, OWASP detections, and Big-O audits via `worker-dispatch.sh` and offline mock verification.
 
@@ -208,6 +209,7 @@ The harness provides deterministic workflows and skills located in `skills/`:
 - `tests/`: Automated test harnesses:
   - `tests/unit/`: Fast, offline integrity and standards compliance tests (`unittest`).
   - `tests/eval/`: Behavioral evaluation and prompt regression tests (`promptfoo`).
+- `hooks/`: Model-agnostic guards, plus per-CLI adapters registered by `scripts/install-hooks.py`.
 - `scripts/`: Automation scripts for global (`install.sh`) and project-local (`install-project.sh`) setups.
 
 ---

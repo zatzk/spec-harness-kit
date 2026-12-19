@@ -10,7 +10,7 @@ AI-orchestrated engineering harness. Keep always-loaded rules minimal; consult d
 
 ## Rules vs. Hooks Split
 - **Rules (`rules/`, `constitution.md`):** Project facts, authority boundaries, navigation pointers, and judgment calls.
-- **Hooks (`hooks/`):** Mechanical invariants (`PreToolUse` `.env`/git guards, `PostToolUse` secret-fallback/`any`/`::ng-deep`/`[DEBUG-` scan, `Stop` test gate). Never rely on prose alone for mechanical checks.
+- **Hooks (`hooks/`):** Mechanical invariants (`PreToolUse` `.env`/git guards, `PostToolUse` secret-fallback/`any`/`::ng-deep`/`[DEBUG-` scan, `Stop` test gate with a 3-failure cap, committed spec tests + gate configs read-only). Same guards on every CLI: `hooks/README.md`. Never rely on prose alone for mechanical checks.
 
 ## Core Execution & Quality Protocol
 1. **Align → Plan → Implement → Verify:** Clarify scope (`grilling`), slice vertically with explicit `Verify command` (`to-tickets`), implement via TDD, verify runtime behavior (`verify`) in a fresh grader context.
