@@ -48,42 +48,60 @@ TypeScript projects should use **Stryker Mutator** for mutation testing, **Vites
 
 #### A. Install Dependencies
 ```bash
-npm install --save-dev @stryker-mutator/core @stryker-mutator/typescript-runner @stryker-mutator/vitest-runner eslint-plugin-sonarjs eslint-plugin-complexity
+npm install --save-dev typescript vitest @vitest/coverage-v8 \
+  @stryker-mutator/core @stryker-mutator/typescript-checker @stryker-mutator/vitest-runner \
+  eslint typescript-eslint eslint-plugin-sonarjs
 ```
 
-#### B. Configure ESLint (Complexity & Size Limits)
-Add to `.eslintrc.json`:
+Add the two npm scripts the gate calls:
 ```json
 {
-  "rules": {
-    "complexity": ["error", 6],
-    "max-lines-per-function": ["warn", { "max": 15, "skipBlankLines": true, "skipComments": true }],
-    "max-lines": ["error", { "max": 100, "skipBlankLines": true, "skipComments": true }]
+  "scripts": {
+    "lint": "eslint src",
+    "test:coverage": "vitest run --coverage"
   }
 }
 ```
 
+#### B. Configure ESLint (`eslint.config.mjs`) and Coverage (`vitest.config.ts`)
+```javascript
+import sonarjs from "eslint-plugin-sonarjs";
+import tseslint from "typescript-eslint";
+
+export default tseslint.config(
+  ...tseslint.configs.recommended,
+  sonarjs.configs.recommended,
+  {
+    rules: {
+      complexity: ["error", 6],
+      "max-lines-per-function": ["warn", { max: 15, skipBlankLines: true, skipComments: true }],
+      "max-lines": ["error", { max: 100, skipBlankLines: true, skipComments: true }],
+    },
+  },
+  { files: ["**/*.test.*"], rules: { "max-lines-per-function": "off", "max-lines": "off" } },
+);
+```
+The gate reads `coverage/lcov.info`, so the `lcovonly` (or `lcov`) reporter is required:
+```typescript
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  test: { coverage: { provider: "v8", include: ["src/**"], reporter: ["text", "lcovonly"] } },
+});
+```
+
 #### C. Configure Stryker (`stryker.config.json`)
+The `json` reporter is required. Keep `break` at `null`: the gate does the comparison, and treats any non-zero exit as a crash.
 ```json
 {
-  "$schema": "https://schema.stryker-mutator.io/stryker-config.schema.json",
   "packageManager": "npm",
-  "reporters": ["html", "clear-text", "json"],
+  "reporters": ["clear-text", "json"],
   "testRunner": "vitest",
+  "checkers": ["typescript"],
   "coverageAnalysis": "perTest",
   "tsconfigFile": "tsconfig.json",
-  "mutate": [
-    "src/**/*.ts",
-    "src/**/*.tsx",
-    "!src/**/*.test.ts",
-    "!src/**/*.test.tsx",
-    "!src/**/__mocks__/**/*.ts"
-  ],
-  "thresholds": {
-    "high": 80,
-    "low": 60,
-    "break": null
-  }
+  "mutate": ["src/**/*.ts", "src/**/*.tsx", "!src/**/*.test.ts", "!src/**/*.test.tsx", "!src/**/__mocks__/**"],
+  "thresholds": { "high": 80, "low": 60, "break": null }
 }
 ```
 
@@ -204,81 +222,22 @@ mvn test jacoco:report org.pitest:pitest-maven:mutationCoverage
 
 ## 📝 Running the Quality Gate
 
-> **Hook Integration:** Set `SPEC_VERIFY_CMD="node scripts/quality-gate.js"` (or your project's quality script) so `hooks/stop-verify-gate.sh` enforces the mutation ratchet automatically before any agent session can finish.
+For JS/TS, copy the ready-made script [`scripts/quality-gate.cjs`](scripts/quality-gate.cjs) to the project's `scripts/` folder. Do not rewrite it from memory:
 
-To run the quality gate, implement a quality script (e.g., `scripts/quality-gate.js` or `bin/rake quality`). 
-
-Below is a Node.js template for `scripts/quality-gate.js` that parses test coverage reports, ESLint results, and Stryker JSON reports, verifying them against a local `config/quality_thresholds.json` ratchet config:
-
-```javascript
-#!/usr/bin/env node
-const fs = require('fs');
-const path = require('path');
-const { execSync } = require('child_process');
-
-const THRESHOLD_PATH = path.join(__dirname, '../config/quality_thresholds.json');
-const STRYKER_REPORT_PATH = path.join(__dirname, '../reports/mutation/mutation.json');
-const LCOV_PATH = path.join(__dirname, '../coverage/lcov.info');
-
-// Load Current Thresholds (Ratchet)
-let thresholds = { lineCoverage: 95.0, branchCoverage: 90.0, mutationKillRatio: 60.0 };
-if (fs.existsSync(THRESHOLD_PATH)) {
-  thresholds = JSON.parse(fs.readFileSync(THRESHOLD_PATH, 'utf-8'));
-}
-
-// 1. Run Tests and ESLint
-console.log("Running Lint and Test Suite...");
-execSync("npm run lint && npm run test:coverage", { stdio: 'inherit' });
-
-// Parse Coverage (Simplified Example)
-const coverage = parseLcov(LCOV_PATH); 
-console.log(`Coverage: Line ${coverage.line}%, Branch ${coverage.branch}%`);
-
-// 2. Run Mutation Tests
-console.log("Running Mutation Tests...");
-try {
-  execSync("npx stryker run", { stdio: 'inherit' });
-} catch (e) {
-  // Stryker exits non-zero if mutants survive or fail. We catch and check JSON report instead.
-}
-
-const strykerReport = JSON.parse(fs.readFileSync(STRYKER_REPORT_PATH, 'utf-8'));
-const mutationKillRatio = calculateStrykerKillRatio(strykerReport);
-console.log(`Mutation Kill Ratio: ${mutationKillRatio}%`);
-
-// 3. Evaluate Gates
-let failed = false;
-
-if (coverage.line < thresholds.lineCoverage) {
-  console.error(`❌ Line coverage too low: ${coverage.line}% < ${thresholds.lineCoverage}%`);
-  failed = true;
-}
-if (coverage.branch < thresholds.branchCoverage) {
-  console.error(`❌ Branch coverage too low: ${coverage.branch}% < ${thresholds.branchCoverage}%`);
-  failed = true;
-}
-if (mutationKillRatio < thresholds.mutationKillRatio) {
-  console.error(`❌ Mutation kill ratio dropped: ${mutationKillRatio}% < ${thresholds.mutationKillRatio}%`);
-  failed = true;
-}
-
-if (failed) {
-  process.exit(1);
-}
-
-// 4. Update Ratchet if metrics improved
-let updated = false;
-if (coverage.line > thresholds.lineCoverage) { thresholds.lineCoverage = coverage.line; updated = true; }
-if (coverage.branch > thresholds.branchCoverage) { thresholds.branchCoverage = coverage.branch; updated = true; }
-if (mutationKillRatio > thresholds.mutationKillRatio) { thresholds.mutationKillRatio = mutationKillRatio; updated = true; }
-
-if (updated) {
-  fs.writeFileSync(THRESHOLD_PATH, JSON.stringify(thresholds, null, 2));
-  console.log("📈 Quality thresholds ratcheted up!");
-}
-
-console.log("✅ All quality gates passed!");
+```bash
+node scripts/quality-gate.cjs
 ```
+
+It runs lint, coverage and mutation testing, then compares the scores with `config/quality_thresholds.json`:
+- **First run:** records the current scores as the baseline. To demand more from the start, create the file yourself with `lineCoverage`, `branchCoverage` and `mutationKillRatio`.
+- **Later runs:** fail if any score drops, and raise the saved score when it improves.
+- **Crashes and missing reports** fail the gate. Old reports are deleted first, so they can never count as a pass.
+
+Commit both files. Once committed, the harness guards stop agents from editing them; the script itself can still raise the thresholds.
+
+> **Hook Integration:** Set `SPEC_VERIFY_CMD="node scripts/quality-gate.cjs"` so `hooks/stop-verify-gate.sh` enforces the ratchet before any agent session can finish. Mutation testing is slow on large codebases: check the run fits inside your CLI's hook timeout, because a hook that times out does not block. If it doesn't fit, use a faster command there and run the full gate in CI.
+
+For other stacks, write an equivalent script (e.g. `bin/rake quality`) from the commands above, following the same rules.
 
 ---
 
