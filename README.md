@@ -17,7 +17,7 @@ A unified, centralized harness for specialized AI agents, domain reviewers, rule
 - **🧭 Model-Agnostic Agents (Jev-routed):** Agents declare no model. Model and tier selection is delegated to the orchestrator's decision engine (**Jev**), which routes each task by complexity — fast, economical workers for scraping and harvesting, deep-reasoning models for architectural synthesis. The harness stays portable across backends and model generations.
 - **⚡ Universal Headless Worker Dispatcher (`scripts/worker-dispatch.sh`):** Dispatches bounded child workers across abstract tiers (`tier-cheap`, `tier-standard`, `tier-frontier`), auto-probing available CLIs (`agy`, `claude`, `codex`). Hardened with anti-recursion locks, non-destructive read-only tripwires, optional OS-level sandboxing and egress auditing via `ai-jail` (`SPEC_SANDBOX=auto|require|off`), and the Scarce Frontier Guard (protecting Gemini 4 Argon / Claude Opus from context burnout).
 - **🪝 Universal Deterministic Guards (`hooks/`):** One policy enforced in Claude, Codex, Antigravity, OpenCode and Pi through thin adapters, whatever the model: secrets/git guards, committed spec tests and gate configs read-only, and a verification gate that hands over to the human after 3 failures. See [`hooks/README.md`](hooks/README.md).
-- **🔒 Ready-Made Quality & Security Gates:** Two scripts you copy into a project: a quality ratchet for JS/TS (lint, coverage and mutation score may never drop) and a security scan for any language (gitleaks for leaked secrets, Semgrep for risky code). See [Project Gates](#-project-gates).
+- **🔒 Ready-Made Quality & Security Gates:** Two scripts you copy into a project: a quality ratchet for JS/TS (lint, duplicate code, coverage and mutation score may never get worse) and a security scan for any language (gitleaks for leaked secrets, Semgrep for risky code). See [Project Gates](#-project-gates).
 - **🧪 Offline Integrity & Agent Test Suite (`tests/unit/` + `spec-docs-check`):** Automated test suite running offline to ensure YAML frontmatter validity, script syntax, standards compliance, and link integrity across all agents and skills, plus `scripts/docs_integrity.py` (`spec-docs-check`) for deterministic Markdown link/input checking and `_index.md` generation.
 - **🎯 Behavioral Evaluation Suite (`tests/eval/`):** Automated agent regression and behavioral benchmark suite powered by Promptfoo, validating schema contracts, OWASP detections, and Big-O audits via `worker-dispatch.sh` and offline mock verification.
 
@@ -212,8 +212,8 @@ Agents can only finish once the project's check command passes. The stop gate is
    cp ~/Code/spec-harness-kit/skills/security-scan/scripts/security-scan.py scripts/
    cp ~/Code/spec-harness-kit/skills/quality-gate/scripts/quality-gate.cjs scripts/   # JS/TS only
    ```
-3. For JS/TS, set up ESLint, Vitest and Stryker as described in [`quality-gate`](skills/quality-gate/SKILL.md), which also has commands for other stacks.
-4. Run both once, then commit the scripts and `config/quality_thresholds.json`. Once committed, the guards stop agents from editing them.
+3. For JS/TS, set up ESLint, jscpd, Vitest and Stryker as described in [`quality-gate`](skills/quality-gate/SKILL.md), which also has commands for other stacks.
+4. Run both once, then commit the scripts, `.jscpd.json` and `config/quality_thresholds.json`. Once committed, the guards stop agents from editing them.
 5. Turn on the stop gate in the environment that launches your agent CLI:
    ```bash
    export SPEC_VERIFY_CMD="python3 scripts/security-scan.py && node scripts/quality-gate.cjs"

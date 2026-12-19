@@ -1,6 +1,6 @@
 ---
 name: quality-gate
-description: Playbook for setting up and running quantitative quality gates, including line/branch coverage, cyclomatic complexity, class/method size metrics, and mutation testing with ratcheting across multiple tech stacks.
+description: Playbook for setting up and running quantitative quality gates, including line/branch coverage, duplicate code, cyclomatic complexity, class/method size metrics, and mutation testing with ratcheting across multiple tech stacks.
 allowed-tools:
   - "Read"
   - "Write"
@@ -17,13 +17,14 @@ AI code generation is fast but prone to logical blind spots, code bloating, and 
 
 ## 📐 Core Quality Gate Pillars
 
-A standard quality gate validates the codebase along four metrics:
+A standard quality gate validates the codebase along five metrics:
 
 | Metric | Target | Focus | Tools by Language |
 | :--- | :--- | :--- | :--- |
 | **Test Coverage** | Line $\ge 95\%$, Branch $\ge 90\%$ | Execution path verification | `SimpleCov` (Ruby), `Vitest/Jest/c8` (JS/TS), `pytest-cov` (Python), `JaCoCo` (Java/Kotlin), `go test -cover` (Go) |
 | **Complexity** | Cyclomatic $\le 6$, ABC/Flog $\le 20$ | Logic readability & density | `RuboCop/Flog` (Ruby), `ESLint` (JS/TS), `ruff`/`radon` (Python), `Checkstyle` (JVM), `gocognit/gocyclo` (Go) |
 | **Module Size** | Class length $\le 100$ lines, Method length $\le 15$ | Single Responsibility Principle | `RuboCop` (Ruby), `ESLint` (JS/TS), `ruff` (Python), `golangci-lint` (Go) |
+| **Duplication** | **Duplicated lines $\le$ Ratchet Baseline** | Reusing code instead of copying it | [`jscpd`](https://github.com/kucherenko/jscpd) (150+ languages) |
 | **Mutation Testing** | **Kill Ratio $\ge$ Ratchet Baseline** | Assertion check quality | `Mutant` (Ruby), `Stryker Mutator` (JS/TS), `mutmut` (Python), `PIT` / `pitest` (Java/Kotlin), `go-mutesting` (Go) |
 
 ---
@@ -34,9 +35,9 @@ Forcing a legacy or active codebase to hit $90\%$ mutation kill ratios or perfec
 1. Run the quality gate metrics for the first time.
 2. Save the resulting scores into a local config file (e.g., `config/quality_thresholds.json` or `.yaml`).
 3. For all future runs, the command checks the current metrics against the config.
-4. **Pass condition:** The current score must be $\ge$ the threshold.
-5. **Ratchet condition:** If the current score improves, write the new, higher score to the config file (ratchet up).
-6. **Fail condition:** If the score decreases, exit with a non-zero code.
+4. **Pass condition:** The current score must be $\ge$ the threshold ($\le$ for duplicated lines, where lower is better).
+5. **Ratchet condition:** If the current score improves, write the new score to the config file (the ratchet only tightens).
+6. **Fail condition:** If the score gets worse, exit with a non-zero code.
 
 ---
 
@@ -50,7 +51,7 @@ TypeScript projects should use **Stryker Mutator** for mutation testing, **Vites
 ```bash
 npm install --save-dev typescript vitest @vitest/coverage-v8 \
   @stryker-mutator/core @stryker-mutator/typescript-checker @stryker-mutator/vitest-runner \
-  eslint typescript-eslint eslint-plugin-sonarjs
+  eslint typescript-eslint eslint-plugin-sonarjs jscpd
 ```
 
 Add the two npm scripts the gate calls:
@@ -105,7 +106,19 @@ The `json` reporter is required. Keep `break` at `null`: the gate does the compa
 }
 ```
 
-#### D. Oxlint Anti-Slop Rules (Recommended for Vite / Oxlint Repos)
+#### D. Configure Duplicate Detection (`.jscpd.json`)
+List every folder with source code in `path`. Tests are left out, because they repeat themselves on purpose.
+```json
+{
+  "path": ["src"],
+  "ignore": ["**/*.test.*", "**/*.spec.*", "**/__mocks__/**", "**/generated/**"],
+  "minLines": 5,
+  "minTokens": 50
+}
+```
+jscpd finds copied text, not the same logic written differently. It also skips git-ignored files and files over 1 MB.
+
+#### E. Oxlint Anti-Slop Rules (Recommended for Vite / Oxlint Repos)
 For TypeScript/JavaScript projects using Oxlint, prefer [`cloudflare/oxlint-config`](https://github.com/cloudflare/oxlint-config) (or selective vendored rules from [`dmmulroy/anti-slop`](https://github.com/dmmulroy/anti-slop) such as `no-chained-type-assertions`, `no-reduce-accumulator-copy`, `no-module-mocking`, `require-safety-comment-for-type-assertion`).
 
 ---
@@ -228,18 +241,22 @@ For JS/TS, copy the ready-made script [`scripts/quality-gate.cjs`](scripts/quali
 node scripts/quality-gate.cjs
 ```
 
-It runs lint, coverage and mutation testing, then compares the scores with `config/quality_thresholds.json`:
-- **First run:** records the current scores as the baseline. To demand more from the start, create the file yourself with `lineCoverage`, `branchCoverage` and `mutationKillRatio`.
-- **Later runs:** fail if any score drops, and raise the saved score when it improves.
+It runs lint, duplicate detection, coverage and mutation testing, then compares the scores with `config/quality_thresholds.json`:
+- **First run:** records the current scores as the baseline. To demand more from the start, create the file yourself with `duplicatedLines`, `lineCoverage`, `branchCoverage` and `mutationKillRatio`. A metric missing from the file gets its baseline on the next run.
+- **Later runs:** fail if any score gets worse, and tighten the saved score when it improves.
 - **Crashes and missing reports** fail the gate. Old reports are deleted first, so they can never count as a pass.
 
-Commit both files. Once committed, the harness guards stop agents from editing them; the script itself can still raise the thresholds.
+Commit the script, `.jscpd.json` and the thresholds file. Once committed, the harness guards stop agents from editing them; the script itself can still tighten the thresholds.
 
 > **Hook Integration:** Set `SPEC_VERIFY_CMD="node scripts/quality-gate.cjs"` so `hooks/stop-verify-gate.sh` enforces the ratchet before any agent session can finish. Mutation testing is slow on large codebases: check the run fits inside your CLI's hook timeout, because a hook that times out does not block. If it doesn't fit, use a faster command there and run the full gate in CI.
 
 To also block on secrets and risky code patterns, put the [`security-scan`](../security-scan/SKILL.md) gate in front of it (it works for any language).
 
-For other stacks, write an equivalent script (e.g. `bin/rake quality`) from the commands above, following the same rules.
+For other stacks, write an equivalent script (e.g. `bin/rake quality`) from the commands above, following the same rules. Duplicate detection works for most languages without a script; set the limit just above today's percentage:
+
+```bash
+npx jscpd --config .jscpd.json --threshold 3 --fail-on-empty
+```
 
 ---
 
@@ -252,9 +269,10 @@ When this skill is active, agents must:
    ```
    Quality Gates
    =============
+   Duplicated lines:    12      (Threshold: 12)     [PASS]
    Line coverage:       96.5%   (Threshold: 95.0%)  [PASS]
    Branch coverage:     92.1%   (Threshold: 90.0%)  [PASS]
    Mutation Kill Ratio: 71.4%   (Threshold: 70.0%)  [PASS]
    ESLint Complexity:   Passed                      [PASS]
    ```
-4. If a gate fails, the agent must fix the code or write additional tests to cover the surviving mutations or branch cases.
+4. If a gate fails, the agent must fix the code or write additional tests to cover the surviving mutations or branch cases. For duplicated lines, reuse or extract the shared code; never hide it with `jscpd:ignore` comments.

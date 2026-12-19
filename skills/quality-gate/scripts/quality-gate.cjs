@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Quality gate for JS/TS projects: lint, coverage and mutation score against a ratchet.
+// Quality gate for JS/TS projects: lint, duplicate code, coverage and mutation score against a ratchet.
 // Copy to <project>/scripts/quality-gate.cjs. Needs npm scripts "lint" and "test:coverage"
-// (lcov reporter) and a Stryker config with the "json" reporter.
+// (lcov reporter), a Stryker config with the "json" reporter and a .jscpd.json.
 //
-// Scores may never drop below config/quality_thresholds.json. The first run records the
-// baseline; later improvements raise it. Commit that file.
+// Scores may never get worse than config/quality_thresholds.json. The first run records the
+// baseline; later improvements tighten it. Commit that file.
 // Exit codes: 0 = passed, 1 = failed. Any crash or missing report counts as failed.
 const fs = require('fs');
 const path = require('path');
@@ -15,10 +15,14 @@ const THRESHOLDS = path.join(ROOT, 'config/quality_thresholds.json');
 const LCOV = path.join(ROOT, 'coverage/lcov.info');
 const MUTATION = path.join(ROOT, 'reports/mutation/mutation.json');
 
+const DUPLICATION = path.join(ROOT, 'reports/jscpd/jscpd-report.json');
+
 const METRICS = {
-  lineCoverage: 'Line coverage',
-  branchCoverage: 'Branch coverage',
-  mutationKillRatio: 'Mutation kill ratio',
+  // Lines, not a percentage: deleting unique code would raise a percentage
+  duplicatedLines: { label: 'Duplicated lines', unit: '', lowerIsBetter: true },
+  lineCoverage: { label: 'Line coverage', unit: '%' },
+  branchCoverage: { label: 'Branch coverage', unit: '%' },
+  mutationKillRatio: { label: 'Mutation kill ratio', unit: '%' },
 };
 
 function parseLcov(text) {
@@ -43,6 +47,15 @@ function calculateStrykerKillRatio(report) {
   return percent(detected, valid);
 }
 
+function countDuplicatedLines(report) {
+  const { sources, duplicatedLines } = report.statistics.total;
+  if (!sources) {
+    throw new Error('duplication report contains no files: check "path" and "ignore" in .jscpd.json, ' +
+      'or lower "minTokens" if every file is still shorter than that');
+  }
+  return duplicatedLines;
+}
+
 // Rounded down, so a saved score is always reachable again
 function percent(part, whole) {
   return Math.floor((part * 10000) / whole) / 100;
@@ -51,6 +64,8 @@ function percent(part, whole) {
 const OPTIONS = { cwd: ROOT, stdio: 'inherit' };
 const STEPS = {
   lint: () => execSync('npm run lint', OPTIONS),
+  duplication: () => execSync(
+    'npx --no-install jscpd --config .jscpd.json --reporters console,json --output reports/jscpd', OPTIONS),
   coverage: () => execSync('npm run test:coverage', OPTIONS),
   mutation: () => execSync('npx --no-install stryker run', OPTIONS),
 };
@@ -77,7 +92,8 @@ function readThresholds() {
   if (!fs.existsSync(THRESHOLDS)) return {};
   const saved = JSON.parse(fs.readFileSync(THRESHOLDS, 'utf8'));
   for (const key of Object.keys(METRICS)) {
-    if (typeof saved[key] !== 'number') throw new Error(`${path.relative(ROOT, THRESHOLDS)} needs a number for "${key}"`);
+    // A metric without a saved score gets its baseline on this run
+    if (key in saved && typeof saved[key] !== 'number') throw new Error(`${path.relative(ROOT, THRESHOLDS)} needs a number for "${key}"`);
   }
   return saved;
 }
@@ -85,21 +101,24 @@ function readThresholds() {
 function main() {
   const thresholds = readThresholds();
   run('lint');
-  const scores = parseLcov(freshReport('coverage', LCOV));
+  const duplicatedLines = countDuplicatedLines(JSON.parse(freshReport('duplication', DUPLICATION)));
+  const scores = { duplicatedLines, ...parseLcov(freshReport('coverage', LCOV)) };
   scores.mutationKillRatio = calculateStrykerKillRatio(JSON.parse(freshReport('mutation', MUTATION)));
 
   console.log('\nQuality Gates\n=============');
   let failed = false;
   const next = { ...thresholds };
-  for (const [key, label] of Object.entries(METRICS)) {
-    const min = thresholds[key];
-    const ok = min === undefined || scores[key] >= min;
+  for (const [key, { label, unit, lowerIsBetter }] of Object.entries(METRICS)) {
+    const score = scores[key];
+    const limit = thresholds[key] ?? score;
+    const best = lowerIsBetter ? Math.min(score, limit) : Math.max(score, limit);
+    const ok = score === best;
     failed ||= !ok;
-    next[key] = Math.max(scores[key], min ?? 0);
-    const target = min === undefined ? 'baseline' : `threshold ${min}%`;
-    console.log(`${`${label}:`.padEnd(22)}${`${scores[key]}%`.padEnd(9)}(${target})  [${ok ? 'PASS' : 'FAIL'}]`);
+    next[key] = best;
+    const target = key in thresholds ? `threshold ${limit}${unit}` : 'baseline';
+    console.log(`${`${label}:`.padEnd(22)}${`${score}${unit}`.padEnd(9)}(${target})  [${ok ? 'PASS' : 'FAIL'}]`);
   }
-  if (failed) throw new Error('a score dropped below its threshold; add tests or fix the code, do not lower the threshold');
+  if (failed) throw new Error('a score got worse than its threshold; fix the code or add tests, do not loosen the threshold');
 
   if (JSON.stringify(next) !== JSON.stringify(thresholds)) {
     fs.mkdirSync(path.dirname(THRESHOLDS), { recursive: true });
