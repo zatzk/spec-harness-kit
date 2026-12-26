@@ -42,6 +42,7 @@ Ao implementar qualquer funcionalidade, resolva as regras e padrões seguindo ri
    - Contratos de API, schemas de DTO, modelagem de banco de dados e ASRs formalizados nos documentos da feature.
 3. **Nível 3 — Convenções Pré-Existentes do Repositório (Look Around First):**
    - **Inspeção Prévia Obrigatória:** Antes de criar qualquer arquivo novo, inspecione arquivos irmãos da mesma pasta ou módulo para entender a estrutura estabelecida.
+   - **Search-First Antes de Criar Utilitários:** Antes de escrever helpers, parsers ou abstrações novas, pesquise módulos existentes do repositório e bibliotecas já instaladas no `package.json`/lockfile para reutilizar ou estender em vez de reinventar.
    - **Separação de Arquivos de Componentes (HTML / SCSS / TS):** Em projetos frontend (ex: Angular) onde os componentes utilizam arquivos separados (`.component.ts`, `.component.html`, `.component.scss`), **É TERMINANTEMENTE PROIBIDO** criar componentes com template inline (`template: \`...\``) ou estilos inline. Crie sempre os arquivos correspondentes e faça o vínculo via `templateUrl` e `styleUrl`.
 4. **Nível 4 — Convenções Oficiais da Versão Exata do Framework:**
    - **Pre-Implementation Version & Gotcha Check:** Inspecione o `package.json` / lockfile e os call sites existentes para confirmar as versões instaladas e breaking changes conhecidos antes de escrever código.

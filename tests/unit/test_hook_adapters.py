@@ -63,6 +63,25 @@ class TestProtectedPaths(HookCase):
             self.assertEqual(self.pre("Read", {"file_path": str(self.repo / rel)}), 0, rel)
         self.assertEqual(self.pre("Edit", {"file_path": str(self.repo / "src/pay.ts")}), 0)
 
+    def test_committed_linter_and_formatter_configs_are_readonly(self):
+        protected = (
+            "eslint.config.js",
+            ".eslintignore",
+            ".prettierrc",
+            "biome.json",
+            "ruff.toml",
+            ".stylelintrc.json",
+        )
+        editable = ("package.json", "pyproject.toml")
+        for rel in protected + editable:
+            self.write(rel, "{}\n")
+        self.commit()
+        for rel in protected:
+            self.assertEqual(self.pre("Edit", {"file_path": rel}), 2, rel)
+            self.assertEqual(self.pre("Read", {"file_path": rel}), 0, rel)
+        for rel in editable:
+            self.assertEqual(self.pre("Edit", {"file_path": rel}), 0, rel)
+
     def test_new_files_stay_editable_until_committed(self):
         new = self.write("tests/acceptance/new.test.ts", "x")
         self.assertEqual(self.pre("Write", {"file_path": new}), 0)

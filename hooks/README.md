@@ -4,7 +4,7 @@ The same policy for every agent CLI and model. Nothing here depends on the model
 
 | Guard | Event | What it does |
 | :--- | :--- | :--- |
-| `pre-tool-guard.sh` | before a tool | Blocks `.env` access, destructive git and unauthorized pushes; calls `protected_paths.py` |
+| `pre-tool-guard.sh` | before a tool | Blocks `.env` access, destructive git, `--no-verify`/hook-redirect flags, and unauthorized pushes; calls `protected_paths.py` |
 | `protected_paths.py` | before a tool | Makes **committed** spec tests and quality-gate configs read-only for agents |
 | `post-edit-guard.sh` | after an edit | Reports secret fallbacks, `any`, empty catches and similar; marks the workspace dirty |
 | `stop-verify-gate.sh` | agent finishes | Runs the verify command; after 3 consecutive failures, hands over to the human |
@@ -58,14 +58,18 @@ launch with another role, e.g. `SPEC_AGENT_ROLE=dev`.
 
 Built in: `tests/{acceptance,contracts,properties}/`, `quality_thresholds.*`, `scripts/quality-gate.*`,
 `.dependency-cruiser.*`, `stryker.conf*`, `.jscpd.json`, `scripts/security-scan.*`,
-`.gitleaks.toml`, `.gitleaksignore`, `.semgrepignore`, `.semgrep.yml`, `.semgrep/`.
+`.gitleaks.toml`, `.gitleaksignore`, `.semgrepignore`, `.semgrep.yml`, `.semgrep/`,
+and linter/formatter configs & ignore files (`.eslintrc*`, `eslint.config.*`, `.eslintignore`,
+`.prettierrc*`, `prettier.config.*`, `.prettierignore`, `biome.json*`, `.biome.json*`,
+`.ruff.toml`, `ruff.toml`, `.stylelintrc*`, `stylelint.config.*`, `.stylelintignore`,
+`.shellcheckrc`, `.markdownlint*`). `package.json` and `pyproject.toml` stay editable.
 
 Protection starts at commit, so agents can create these files but not weaken them later. To change the list for
 a project, commit `.spec-harness/protected-paths`:
 
 ```text
 # one glob per line; ! exempts
-eslint.config.*
+tsconfig.strict.json
 !tests/contracts/generated/*
 ```
 

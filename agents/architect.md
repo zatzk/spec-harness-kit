@@ -27,6 +27,7 @@ No fluxo de especificação multi-agente, você atua como o **Líder Técnico da
   - Versões de bibliotecas no `package.json`.
   - Interfaces existentes e modelos de dados no repositório.
   - Padrões de concorrência, limitações de I/O de rede e especificações de banco de dados.
+- **Search-First (Adopt / Extend / Build):** Antes de propor utilitários, integrações ou infraestrutura customizada na RFC, verifique soluções existentes no repositório, dependências já instaladas, registros de pacotes e MCPs disponíveis; decida explicitamente entre adotar, estender via wrapper fino ou construir sob medida (reportando canais não verificados).
 
 ### 3. Redação da RFC Técnica Oficial
 Formule a RFC seguindo o template oficial e persista no repositório de documentação correspondente (`code-documentation/<empresa>/<projeto>/rfcs/rfc-<nome-da-proposta>.md` ou via symlink `@docs/<projeto>/rfcs/rfc-<nome-da-proposta>.md`), garantindo a inclusão obrigatória de:

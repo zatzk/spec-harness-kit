@@ -14,9 +14,9 @@ Comprehensive multi-dimensional code review with quality gates. Every change get
 The approval standard: **Approve a change when it definitely improves overall code health, even if it isn't perfect.** Do not block changes on personal preference or bikeshedding. If it improves the codebase and adheres to project conventions and architectural harnesses, approve it.
 
 ### The Five Axes:
-1. **Correctness:** Does the code match PRD/RFC requirements? Are edge cases handled (null, empty, boundary, disconnects)? Are tests validating true domain invariants?
+1. **Correctness:** Does the code match PRD/RFC requirements? Are edge cases handled (null, empty, boundary, disconnects)? Hunt **silent failures** (swallowed errors, broad `catch` blocks returning fake defaults, missing error propagation) and verify **changed-behavior test coverage** (every new/changed branch and error path has behavioral assertions).
 2. **Readability & Simplicity:** Can another engineer understand this without author explanation? Are control flows direct? Could this be done with less complexity? Flag **comment slop** (chatty inline narration explaining the obvious "what" instead of non-obvious "why", and redundant JSDocs duplicating explicit types).
-3. **Architecture:** Clean module boundaries, explicit DIP, no circular dependencies. Does this refactor reduce complexity or merely relocate it?
+3. **Architecture:** Clean module boundaries, explicit DIP, no circular dependencies. Does this refactor reduce complexity or merely relocate it? Enforce **type invariants** (prefer types/discriminated unions that make illegal states unrepresentable over scattered defensive checks).
 4. **Security:** Zero secrets or hardcoded token fallbacks. Input validation and sanitization at system boundaries. RBAC authorization and OWASP compliance.
 5. **Performance & Algorithm:** No $N+1$ query patterns, sequential cache/database loops, unconstrained pagination, memory leaks, or metric cardinality explosion.
 

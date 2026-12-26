@@ -102,6 +102,17 @@ if [[ -n "$COMMAND" ]]; then
     fi
   done
 
+  HOOK_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "${BASH_SOURCE[0]}")")"
+  if [[ -f "$HOOK_DIR/git_guard.py" ]]; then
+    set +e
+    printf '%s' "$INPUT" | python3 "$HOOK_DIR/git_guard.py"
+    GIT_GUARD_STATUS=$?
+    set -e
+    if [[ $GIT_GUARD_STATUS -eq 2 ]]; then
+      exit 2
+    fi
+  fi
+
   if printf '%s' "$COMMAND" | grep -qE '(^|[;&|[:space:]])git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+push([[:space:]]|$)'; then
     # Role set by whoever launched the CLI; otherwise the agent name the CLI itself reports in
     # the payload (not something the model can set from inside a command).

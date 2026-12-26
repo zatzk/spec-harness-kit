@@ -52,6 +52,37 @@ class TestHarnessHooks(unittest.TestCase):
         )
         self.assertEqual(res_devops.returncode, 0)
 
+    def test_pre_tool_blocks_git_hook_bypass_flags(self):
+        blocked = (
+            ("git commit --no-verify -m 'x'", {}),
+            ("git commit -n -m 'x'", {}),
+            ("git commit -an -m 'x'", {}),
+            ("git push --no-verify origin main", {"SPEC_AGENT_ROLE": "devops"}),
+            ("git merge --no-verify feat", {}),
+            ("git -c core.hooksPath=/dev/null commit -m 'x'", {}),
+            ("git -c core.HOOKSPATH=/tmp commit -m 'x'", {}),
+            ("git -c include.path=/tmp/bad commit -m 'x'", {}),
+            ("git -c includeIf.gitdir:/tmp/.path=/tmp/bad commit -m 'x'", {}),
+            ("git --config-env=core.hooksPath=EV commit -m 'x'", {}),
+            ("bash -c 'git commit --no-verify -m x'", {}),
+        )
+        for cmd, env_extra in blocked:
+            res = run_hook("pre-tool-guard.sh", {"tool_input": {"command": cmd}}, env_extra=env_extra)
+            self.assertEqual(res.returncode, 2, f"Expected block for: {cmd}\nstderr: {res.stderr}")
+            self.assertIn("BLOCKED", res.stderr)
+
+        allowed = (
+            "git commit -m 'block --no-verify and -n'",
+            "git commit -am 'fix bug'",
+            "git log -n 5",
+            "git clean -n",
+            "git merge --no-ff feat",
+            "git diff --name-only",
+        )
+        for cmd in allowed:
+            res = run_hook("pre-tool-guard.sh", {"tool_input": {"command": cmd}})
+            self.assertEqual(res.returncode, 0, f"Expected allow for: {cmd}\nstderr: {res.stderr}")
+
     def test_post_edit_flags_secret_fallback_any_and_debug(self):
         with tempfile.TemporaryDirectory() as tmp:
             bad_ts = Path(tmp) / "bad.ts"
