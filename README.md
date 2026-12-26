@@ -78,8 +78,8 @@ Call these agents using the `@` prefix in your favorite CLI or Antigravity chat.
 | **@squad-creator** | **Squad Architect:** Assembles specialized agent squads based on task complexity. | Squad Manifests, Team Protocols. |
 | **@data-engineer** | **Data Engineer:** Designs database schemas, migrations, query plans, and dba-harness compliance. | Reversible migrations, models, query optimizations. |
 | **@devops** | **DevOps Engineer:** Exclusive authority for git pushes, CI/CD pipelines, and deployment automation. | CI/CD pipelines, container configs, deploy scripts. |
-| **@ux** | **UX & Experience Designer:** Maps user journeys, information architecture, structural wireframes, and UX copy. | Journey Maps, IA, Wireframes, UX Copy. |
-| **@ui** | **UI Engineer & Visual Design Director:** Drives faithful design/comp replication, perception-first visual hierarchy (L0–L4), AA tokens, and anti-slop UI audits. | Design System Specs (`DESIGN.md`), Visual UI, Audit Reports. |
+| **@ux** | **UX & Experience Designer:** Maps user journeys, information architecture, structural wireframes, UX copy, and `/anti-slop` UX reviews. | Journey Maps, IA, Wireframes, UX Copy. |
+| **@ui** | **UI Engineer & Visual Design Director:** Drives faithful design/comp replication, perception-first visual hierarchy (L0–L4), AA tokens, and `/anti-slop` treatments. | Design System Specs (`DESIGN.md`), Visual UI, Audit Reports. |
 | **@writer** | **Technical Writer:** Specialized in documentation, blog posts, changelogs, and content lifecycle. | Technical documentation, blog drafts, changelogs. |
 | **@sm** | **Scrum Master:** Facilitator for agile workflows, sprints, and removing blockers. | Sprint status reports, blocker logs. |
 | **@researcher** | **Researcher:** Documentation harvesting, API fact-finding, and deep-dive exploration. | Structured Research Notes. |
@@ -198,6 +198,7 @@ The harness provides deterministic workflows and skills located in `skills/`:
 | **Quality & Forensic Review** | `code-review`, `qa-pipeline`, `verify-pr-review`, `github-pr-review`, `quality-gate`, `security-scan`, `diagnosing-bugs`, `retro` | 12-step forensic code review with prior comment deduplication, adversarial false-positive verification & inbound PR review triage (`verify-pr-review` + `run_workflow`), replyable inline GitHub PR review thread publishing (`publish_pr_review.py`), mutation-verified bug diagnosis, ready-made quality and security gates, and post-session environment retrospectives. |
 | **Release & Delivery** | `pr`, `setup-pre-commit`, `git-guardrails-claude-code` | Structured PR generation (blast radius & one-way/two-way door merge risks), Husky pre-commit hooks, and terminal git guardrails. |
 | **Documentation & Agent Writing** | `writing-for-agents`, `writing-fragments`, `writing-shape`, `writing-beats`, `blog-writer` | Progressive explore-then-exploit technical writing, context load optimization, and skill mechanics. |
+| **UI & Design Craft** | `anti-slop`, `design-system`, `design-md`, `shadcn-ui` | Detector-backed anti-slop review/treatment (`unslop-anything` + `ai-design-check` via `npx`), triage → direction → ordered passes → before/after proof, design-system audits, and `DESIGN.md`. |
 
 ---
 

@@ -52,6 +52,7 @@ agents:
     performance_target: "<50ms"
     dependencies:
       - rules/rules.md
+      - skills/anti-slop/SKILL.md
 
   ui:
     description: "UI Engineer & Visual Design Director: Faithful design replication, perception-first visual hierarchy, AA tokens, and anti-slop UI audits."
@@ -59,6 +60,7 @@ agents:
     dependencies:
       - rules/rules.md
       - rules/standards/ui-craft-standard.md
+      - skills/anti-slop/SKILL.md
 
   writer:
     description: "Senior Writer: Specialized in technical documentation, blog posts, changelogs, and content lifecycle."
