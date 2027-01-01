@@ -13,6 +13,13 @@ if [[ ! -t 0 ]]; then
   INPUT="$(cat || true)"
 fi
 
+# Added: 2027-01-01 | Catches: script-mediated bypasses of pre-tool-guard on committed protected files
+HOOKS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if ! DIFF_MSG="$(python3 "$HOOKS_DIR/protected_paths.py" --check-diff "$PWD" 2>&1)"; then
+  echo "$DIFF_MSG" >&2
+  exit 2
+fi
+
 WORKSPACE_HASH="$(printf '%s' "$PWD" | sha256sum | cut -c1-12)"
 DIRTY_MARKER="${TMPDIR:-/tmp}/spec-harness-dirty-${WORKSPACE_HASH}"
 

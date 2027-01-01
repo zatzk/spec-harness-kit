@@ -34,6 +34,7 @@ When the shape of that interface is itself in question (how deep the module is, 
 ## Rules of the loop
 
 - **Red before green.** Write the failing test first, then only enough code to pass it. Don't anticipate future tests or add speculative features.
+- **Prove bugfix tests fail on base:** For bug fixes, run `spec-tests-fail-on-main -- <test command>` (exit `0` = proves the new test fails without the fix; exit `1` = rewrite the test).
 - **One slice at a time.** One seam, one test, one minimal implementation per cycle.
 - **Refactoring is not part of the loop.** It belongs to the review stage (see the `code-review` skill), not the red → green implementation cycle.
 

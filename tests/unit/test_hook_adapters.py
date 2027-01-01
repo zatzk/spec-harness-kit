@@ -323,6 +323,16 @@ class TestInstallHooks(unittest.TestCase):
             self.install(home)
             self.assertEqual((home / ".claude/settings.json").read_text(), first)
 
+    def test_installs_omp_extension_when_omp_agent_exists(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            (home / ".omp/agent").mkdir(parents=True)
+            res = self.install(home)
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            ext = home / ".omp/agent/extensions/spec-harness.ts"
+            self.assertTrue(ext.is_symlink())
+            self.assertEqual(ext.resolve(), (REPO_ROOT / "hooks/adapters/pi.ts").resolve())
+
     def test_invalid_config_is_left_untouched(self):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)

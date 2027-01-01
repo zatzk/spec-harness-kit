@@ -28,7 +28,7 @@ Communication to and from subagents should be sparse. Communicate primarily thro
 Keep your memory in a **wiki**: a folder of interlinked markdown pages that outlives this session. Tribal knowledge that lives only in your context is lost at compaction; the wiki is how it reaches the next session. If the goal has no wiki yet, agree its location with the user before the first write.
 
 - `index.md` lists every page with a link and a one-line summary, grouped by category. Directory indexes can be generated and drift-checked mechanically with `spec-docs-check index <wiki-dir>` (use `--check` in CI/schedules).
-- Each other page covers one thing: a decision, a recurring problem, a subsystem, a user preference. Link related pages to each other.
+- Each other page covers one thing: a decision, a recurring problem, a subsystem, a user preference. Link related pages to each other (`from` / `leads_to`), and tag empirical claims with epistemic status (`untested | verified | dead`)—never build on an `untested` claim without checking it first.
 - Sources (issues, PRs, transcripts, subagent reports) are never copied in or edited. Pages cite them.
 
 Three operations keep it alive:

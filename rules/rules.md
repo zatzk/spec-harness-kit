@@ -17,3 +17,4 @@ AI-orchestrated engineering harness. Keep always-loaded rules minimal; consult d
 2. **Reproduce Red First:** Before editing any source file for a bugfix or regression, run a command or failing test that reproduces the exact symptom (`RED`).
 3. **Quality Gates:** Obey `rules/constitution.md` Principle V (lint, typecheck, test, coverage, mutation ratchet). Report gate metrics before completion.
 4. **Conventional Commits:** `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`. Only `@devops` pushes source repos (exception: `code-documentation` docs-as-code auto-push).
+5. **Multi-CLI Memory (`spec-board`):** When switching CLIs (`agy`/`claude`/`codex`/`pi`/`omp`), run `spec-board status` and `claim`/`release` with failed-attempt notes.

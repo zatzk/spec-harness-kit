@@ -26,6 +26,11 @@ def handler(cli, event):
     return {"type": "command", "command": command, "timeout": TIMEOUTS[event]}
 
 
+def session_start_handler():
+    command = f"bash {shlex.quote(str(HOOKS / 'session-start.sh'))}"
+    return {"type": "command", "command": command, "timeout": 10}
+
+
 def merge_groups(config, cli, matchers):
     """Claude Code / Codex layout: hooks.<Event>[] = {matcher, hooks: [handler]}."""
     hooks = config.setdefault("hooks", {})
@@ -39,6 +44,10 @@ def merge_groups(config, cli, matchers):
         if event in matchers:
             group["matcher"] = matchers[event]
         groups.append(group)
+    ss_groups = hooks.setdefault("SessionStart", [])
+    ss_cmds = [h.get("command", "") for g in ss_groups for h in g.get("hooks", [])]
+    if not any("session-start.sh" in c for c in ss_cmds):
+        ss_groups.append({"matcher": "startup|resume|clear|compact", "hooks": [session_start_handler()]})
 
 
 def merge_claude(config):
@@ -65,6 +74,7 @@ JSON_TARGETS = {
 PLUGIN_TARGETS = {
     "opencode": (".config/opencode", "plugins/spec-harness.js", "opencode.js"),
     "pi": (".pi/agent", "extensions/spec-harness.ts", "pi.ts"),
+    "omp": (".omp/agent", "extensions/spec-harness.ts", "pi.ts"),
 }
 
 

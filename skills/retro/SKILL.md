@@ -21,6 +21,7 @@ The user has asked for a **retrospective**. You are suggesting improvements to t
 - **Tool economy**: did the agent make expensive tool calls that could be streamlined? Is there any custom tooling (CLI's, MCP's) that is particularly token-inefficient? _Use when_ the agent made an expensive tool call.
 - **No-ops**: look for instructions in steering files that don't modify the agent's behavior. _Use when_ the steering files are large and unwieldy.
 - **Information access**: look for opportunities to increase the agent's access to information. Teeing dev server logs, readonly access to third-party services. _Use when_ a crucial piece of information was not available to the agent.
+- **Harness pruning audit**: inspect `# Added: YYYY-MM-DD | Catches:` provenance on rules/hooks. If a rule or guard hasn't caught anything in months or a newer model handles it natively, toggle it off, run the suite, and delete it if nothing regresses.
 
 4. Present these candidates to the user, in order of severity.
 

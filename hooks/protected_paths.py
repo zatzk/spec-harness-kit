@@ -220,7 +220,35 @@ def segment_targets(words, cwd, depth):
         yield from expand(hit, cwd)
 
 
+def check_diff(cwd):
+    """Guard the result: block if any committed protected file was modified or deleted."""
+    if os.environ.get("SPEC_ALLOW_PROTECTED_EDITS") == "1":
+        return 0
+    top = git(cwd, "rev-parse", "--show-toplevel")
+    if not top:
+        return 0
+    root = os.path.realpath(top.strip())
+    if git(root, "rev-parse", "--verify", "-q", "HEAD") is None:
+        return 0
+    changed = git(root, "diff", "--name-only", "-z", "HEAD") or ""
+    policy = Policy()
+    hits = [
+        rel for rel in changed.split("\0")
+        if rel and policy.listed(root, rel) and git(root, "cat-file", "-e", "HEAD:" + rel) is not None
+    ]
+    if hits:
+        print(
+            f"BLOCKED (guard-the-result): committed protected file(s) modified: {', '.join(hits)}. "
+            "Restore them with 'git checkout HEAD -- <file>' instead of weakening tests or gates.",
+            file=sys.stderr,
+        )
+        return 2
+    return 0
+
+
 def main():
+    if len(sys.argv) >= 2 and sys.argv[1] == "--check-diff":
+        return check_diff(sys.argv[2] if len(sys.argv) > 2 else os.getcwd())
     if os.environ.get("SPEC_ALLOW_PROTECTED_EDITS") == "1":
         return 0
     try:

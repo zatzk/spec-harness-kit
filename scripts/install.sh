@@ -13,6 +13,9 @@ CLI_PATHS["claude"]="$HOME/.claude/agents"
 CLI_PATHS["codex"]="$HOME/.codex/agents"
 CLI_PATHS["opencode"]="$HOME/.config/opencode/agent"
 CLI_PATHS["pi"]="$HOME/.pi/agent/agents"
+if [ -d "$HOME/.omp/agent" ]; then
+    CLI_PATHS["omp"]="$HOME/.omp/agent/agents"
+fi
 
 # Define Antigravity-specific Agent Directories (requires .agent.md suffix)
 declare -A AGY_PATHS
@@ -72,8 +75,8 @@ copy_agents() {
 }
 
 # Execute Copying for legacy CLIs (.md suffix)
-for cli in "gemini" "claude" "codex" "opencode" "pi"; do
-    if [ -d "${CLI_PATHS[$cli]}" ] || [ "$cli" = "gemini" ] || [ "$cli" = "claude" ] || [ "$cli" = "pi" ]; then
+for cli in "gemini" "claude" "codex" "opencode" "pi" "omp"; do
+    if [ -n "${CLI_PATHS[$cli]:-}" ] && { [ -d "${CLI_PATHS[$cli]}" ] || [ "$cli" = "gemini" ] || [ "$cli" = "claude" ] || [ "$cli" = "pi" ]; }; then
         copy_agents "$cli" "${CLI_PATHS[$cli]}" ".md"
     fi
 done
@@ -105,6 +108,10 @@ link_skill() {
     local name=$2
     ln -sfn "$src_dir" "$HOME/.gemini/skills/$name"
     ln -sfn "$src_dir" "$HOME/.pi/agent/skills/$name"
+    if [ -d "$HOME/.omp/agent" ]; then
+        mkdir -p "$HOME/.omp/agent/skills"
+        ln -sfn "$src_dir" "$HOME/.omp/agent/skills/$name"
+    fi
     echo "  Linked skill: $name"
 }
 
@@ -178,6 +185,14 @@ ln -sf "$REPO_ROOT/scripts/worker-dispatch.sh" "$HOME/.local/bin/spec-worker-dis
 echo "  Linked: ~/.local/bin/spec-worker-dispatch -> $REPO_ROOT/scripts/worker-dispatch.sh"
 ln -sf "$REPO_ROOT/scripts/docs_integrity.py" "$HOME/.local/bin/spec-docs-check"
 echo "  Linked: ~/.local/bin/spec-docs-check -> $REPO_ROOT/scripts/docs_integrity.py"
+ln -sf "$REPO_ROOT/scripts/board/spec-board.mjs" "$HOME/.local/bin/spec-board"
+echo "  Linked: ~/.local/bin/spec-board -> $REPO_ROOT/scripts/board/spec-board.mjs"
+ln -sf "$REPO_ROOT/scripts/tests-fail-on-main" "$HOME/.local/bin/spec-tests-fail-on-main"
+echo "  Linked: ~/.local/bin/spec-tests-fail-on-main -> $REPO_ROOT/scripts/tests-fail-on-main"
+ln -sf "$REPO_ROOT/scripts/check-quotes.mjs" "$HOME/.local/bin/spec-check-quotes"
+echo "  Linked: ~/.local/bin/spec-check-quotes -> $REPO_ROOT/scripts/check-quotes.mjs"
+ln -sf "$REPO_ROOT/scripts/gaps.mjs" "$HOME/.local/bin/spec-gaps"
+echo "  Linked: ~/.local/bin/spec-gaps -> $REPO_ROOT/scripts/gaps.mjs"
 
 # Install deterministic harness hooks
 if [ -d "$REPO_ROOT/hooks" ]; then

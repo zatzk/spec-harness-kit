@@ -4,10 +4,11 @@ The same policy for every agent CLI and model. Nothing here depends on the model
 
 | Guard | Event | What it does |
 | :--- | :--- | :--- |
+| `session-start.sh` | session start / compact | Prints local `spec-board` summary and unread events (no-op if uninitialized) |
 | `pre-tool-guard.sh` | before a tool | Blocks `.env` access, destructive git, `--no-verify`/hook-redirect flags, and unauthorized pushes; calls `protected_paths.py` |
-| `protected_paths.py` | before a tool | Makes **committed** spec tests and quality-gate configs read-only for agents |
-| `post-edit-guard.sh` | after an edit | Reports secret fallbacks, `any`, empty catches and similar; marks the workspace dirty |
-| `stop-verify-gate.sh` | agent finishes | Runs the verify command; after 3 consecutive failures, hands over to the human |
+| `protected_paths.py` | before a tool / stop | Makes **committed** spec tests and quality-gate configs read-only (plus `--check-diff` at stop to guard the result against script bypasses) |
+| `post-edit-guard.sh` | after an edit | Reports secret fallbacks, `any`, empty catches and similar with actionable `Fix:` hints, tracks edit-thrash (`SPEC_EDIT_THRASH_LIMIT`), and marks the workspace dirty |
+| `stop-verify-gate.sh` | agent finishes | Runs `protected_paths.py --check-diff` and the verify command; after 3 consecutive failures, hands over to the human |
 
 ## Install
 
@@ -26,6 +27,7 @@ python3 scripts/install-hooks.py --only codex,pi
 | Antigravity | `~/.gemini/config/hooks.json` | JSON decision | Its Stop hook cannot message the user, so the agent is told to report on its last attempt |
 | OpenCode 1.x | `~/.config/opencode/plugins/` | plugin throws | V2 uses a different plugin API. `opencode run` exits at the first idle, so the stop gate only retries in the TUI and server |
 | Pi | `~/.pi/agent/extensions/` | extension result | |
+| oh-my-pi (`omp`) | `~/.omp/agent/extensions/` | extension result | Shares `adapters/pi.ts` |
 
 **Another CLI:** if it can run a command on these events, call `adapter.py generic <pre|post|stop>` with
 `{"session_id", "cwd", "agent_type", "tool_name", "tool_input": {"file_path" | "command"}}` on stdin.
@@ -41,6 +43,7 @@ Set these in the environment that launches the CLI.
 | `SPEC_ENFORCE_STOP_GATE` | `0` | `1` turns the gate on and guesses the test command |
 | `SPEC_STOP_MAX_FAILURES` | `3` | Consecutive failures per session before handing over |
 | `SPEC_ALLOW_PROTECTED_EDITS` | `0` | `1` lets agents edit protected files in this session |
+| `SPEC_EDIT_THRASH_LIMIT` | `6` | Per-session, per-file edit count before `post-edit-guard.sh` warns to stop and pivot (`0` disables) |
 
 ## Who may push
 
