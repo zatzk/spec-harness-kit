@@ -5,7 +5,7 @@ The same policy for every agent CLI and model. Nothing here depends on the model
 | Guard | Event | What it does |
 | :--- | :--- | :--- |
 | `session-start.sh` | session start / compact | Prints local `spec-board` summary and unread events (no-op if uninitialized) |
-| `pre-tool-guard.sh` | before a tool | Blocks `.env` access, destructive git, `--no-verify`/hook-redirect flags, and unauthorized pushes; calls `protected_paths.py` |
+| `pre-tool-guard.sh` | before a tool | Blocks `.env` access, destructive git, skipping git hooks (`--no-verify`, `HUSKY=0`, changing `core.hooksPath`), and unauthorized pushes; calls `git_guard.py` and `protected_paths.py` |
 | `protected_paths.py` | before a tool / stop | Makes **committed** spec tests and quality-gate configs read-only (plus `--check-diff` at stop to guard the result against script bypasses) |
 | `post-edit-guard.sh` | after an edit | Reports secret fallbacks, `any`, empty catches and similar with actionable `Fix:` hints, tracks edit-thrash (`SPEC_EDIT_THRASH_LIMIT`), and marks the workspace dirty |
 | `stop-verify-gate.sh` | agent finishes | Runs `protected_paths.py --check-diff` and the verify command; after 3 consecutive failures, hands over to the human |
@@ -77,5 +77,6 @@ tsconfig.strict.json
 ```
 
 **Limits:** shell commands are parsed best-effort. A script that writes the file itself
-(`python -c "open(...).write(...)"`) gets through, and so does an agent that edits the CLI's own hook config.
+(`python -c "open(...).write(...)"`) gets through, and so does an agent that edits the CLI's own hook config,
+or a git alias or script that skips git hooks.
 Treat this as a guard against shortcuts, not a sandbox, and keep CI as the final gate.

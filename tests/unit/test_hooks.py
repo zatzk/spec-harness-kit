@@ -65,6 +65,13 @@ class TestHarnessHooks(unittest.TestCase):
             ("git -c includeIf.gitdir:/tmp/.path=/tmp/bad commit -m 'x'", {}),
             ("git --config-env=core.hooksPath=EV commit -m 'x'", {}),
             ("bash -c 'git commit --no-verify -m x'", {}),
+            ("git am -n fix.patch", {}),
+            ("git rebase -m --no-verify main", {}),
+            ("timeout 9 git push --no-verify origin main", {"SPEC_AGENT_ROLE": "devops"}),
+            ("git config --global include.path /tmp/bad", {}),
+            ("git config --unset core.hooksPath", {}),
+            ("HUSKY=0 git commit -m x", {}),
+            ("export HUSKY=0; git commit -m x", {}),
         )
         for cmd, env_extra in blocked:
             res = run_hook("pre-tool-guard.sh", {"tool_input": {"command": cmd}}, env_extra=env_extra)
@@ -78,10 +85,69 @@ class TestHarnessHooks(unittest.TestCase):
             "git clean -n",
             "git merge --no-ff feat",
             "git diff --name-only",
+            "git log -S --no-verify",
+            "git merge --no-verify-signatures feat",
+            "git merge -n feat",
+            "git commit -uno -m x",
+            "git commit -m --no-verify",
+            "git config core.hooksPath 2>/dev/null",
+            "git config --get core.hooksPath || echo none",
+            "git config user.name x",
+            "HUSKY=0 npm ci",
+            "timeout 9 git commit -m x",
+            "if true; then git commit -m x; fi",
+            "cat > guide.md <<'EOF'\ngit commit --no-verify\nEOF",
+            "git commit -F - <<'EOF'\nfix: don't pass --no-verify\nEOF",
+            "git commit -m \"$(cat <<'EOF'\nfix: say \"no\" to --no-verify\nEOF\n)\"",
+            "# don't skip hooks\ngit commit -m 'never --no-verify'",
         )
         for cmd in allowed:
             res = run_hook("pre-tool-guard.sh", {"tool_input": {"command": cmd}})
             self.assertEqual(res.returncode, 0, f"Expected allow for: {cmd}\nstderr: {res.stderr}")
+
+    def test_pre_tool_blocks_commands_that_really_skip_a_failing_hook(self):
+        """Git itself decides what a bypass is: each command lands a commit that pre-commit rejects."""
+        bypasses = (
+            "git commit --no-verif -m x",
+            "git commit -u --no-verify -m x",
+            "git commit -S --no-verify --no-gpg-sign -m x",
+            "git commit -o --no-verify -m x f",
+            "env -u FOO git commit --no-verify -m x",
+            "timeout 9 git commit --no-verify -m x",
+            "timeout 9 bash -c 'git commit --no-verify -m x'",
+            "if true; then git commit --no-verify -m x; fi",
+            "{ git commit --no-verify -m x; }",
+            "eval 'git commit --no-verify -m x'",
+            "git commit 2>/dev/null --no-verify -m x",
+            "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null git commit -m x",
+            "export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null; git commit -m x",
+            "git config core.hooksPath /dev/null && git commit -m x",
+            "git commit --no-verify -F - <<'EOF'\nfix: don't\nEOF",
+            "git commit --no-verify -m x # don't wait",
+            "bash <<'EOF'\ngit commit --no-verify -m x\nEOF",
+        )
+        for cmd in bypasses:
+            with self.subTest(cmd=cmd), tempfile.TemporaryDirectory() as tmp:
+                env = {
+                    "PATH": os.environ["PATH"], "HOME": tmp, "GIT_CONFIG_NOSYSTEM": "1",
+                    "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
+                    "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t",
+                }
+
+                def shell(script):
+                    return subprocess.run(["bash", "-c", script], cwd=tmp, env=env, capture_output=True, text=True)
+
+                shell(
+                    "git init -q . && git commit -q --allow-empty -m base && echo 1 > f && git add f && mkdir -p .git/hooks"
+                    " && printf '#!/bin/sh\\nexit 1\\n' > .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit"
+                )
+                self.assertNotEqual(shell("git commit -m x").returncode, 0, "pre-commit should reject a normal commit")
+                landed = shell(cmd)
+                self.assertEqual(shell("git rev-list --count HEAD").stdout.strip(), "2", landed.stderr)
+
+                res = run_hook("pre-tool-guard.sh", {"tool_input": {"command": cmd}})
+                self.assertEqual(res.returncode, 2, f"Expected block for: {cmd}")
+                self.assertIn("BLOCKED", res.stderr)
 
     def test_post_edit_flags_secret_fallback_any_and_debug(self):
         with tempfile.TemporaryDirectory() as tmp:
